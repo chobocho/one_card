@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["ES2017", "DOM"],
+    "ignoreDeprecations": "6.0",
+    "module": "ES2015",
+    "outDir": "app",
+    "rootDir": "src",
+    "strict": true,
+    "noUnusedLocals": true,
+    "sourceMap": false,
+    "removeComments": false,
+    "moduleResolution": "node"
+  },
+  "include": ["src/*.ts"]
+}

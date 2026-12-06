@@ -1,0 +1,4 @@
+# build.bat 은 CP949 + CRLF 그대로 둔다(git 이 줄 끝이나 인코딩을 바꾸지 않게).
+*.bat -text
+*.png binary
+*.wav binary

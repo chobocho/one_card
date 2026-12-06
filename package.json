@@ -1,0 +1,16 @@
+{
+  "name": "one_card",
+  "version": "0.1.1",
+  "description": "원카드 — 철수·영희·동수와 함께 치는 1인용 웹 카드 게임",
+  "private": true,
+  "scripts": {
+    "build": "bash build.sh",
+    "test": "bash tools/test.sh"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^25.5.2",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}
