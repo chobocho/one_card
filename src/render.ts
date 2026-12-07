@@ -793,6 +793,10 @@ function drawOver(s: GameState, now: number): void {
 }
 
 // ── Settings, help, confirm ───────────────────────────────────────────────────
+// 난이도 names and button colours (초급 green, 중급 blue, 고급 red), indexed by Level.
+const LEVEL_NAME = ['초급', '중급', '고급'];
+const LEVEL_COLOR = ['#2fa45a', '#2f7fd0', '#c8323c'];
+
 /** One settings line: label on the left, on/off button on the right. `rowH` is the line height (smaller on short screens). */
 function toggleRow(x: number, y: number, w: number, label: string, on: boolean, tagId: string, fn: () => void,
                    onText = '켬', offText = '끔', rowH = 42): void {
@@ -809,7 +813,7 @@ function drawSettings(): void {
   // Fixed parts: title 54, gap 6, two button rows (bh + 10 gap + bh), footer line 30.
   // On a short screen (a folded phone's cover display) the toggle lines shrink first,
   // then the buttons, so the footer text always has its own line under "닫기".
-  const rows = 6, avail = H - 12;
+  const rows = 7, avail = H - 12;
   const need = (rh: number, b: number): number => 54 + rows * rh + 6 + b * 2 + 10 + 30;
   let rowH = 42, bh = 42;
   if (need(rowH, bh) > avail) rowH = clamp(Math.floor((avail - need(0, bh)) / rows), 30, 42);
@@ -831,6 +835,14 @@ function drawSettings(): void {
   row('빠른 진행', settings.fast, 'fast');
   row('원카드 외치기', !settings.autoShout, 'autoShout', '직접', '자동');
   row('카드 자동 뽑기', settings.autoDraw, 'autoDraw');
+  // 난이도: one button that steps 초급 → 중급 → 고급 (three buttons would not fit beside the label on a narrow panel).
+  {
+    const bw = 78, tbh = Math.min(32, rowH - 6);
+    txt('난이도 (친구들 실력)', ix, ry + rowH / 2 - 1, font(15, false), '#fff');
+    button(ix + iw - bw, ry + (rowH - tbh) / 2 - 1, bw, tbh, LEVEL_NAME[settings.level], LEVEL_COLOR[settings.level], 'set:level',
+           () => handlers.onLevel(-1), { fontPx: 14 });
+    ry += rowH;
+  }
   const bw = (iw - 10) / 2;
   ry += 6;
   if (s) {
@@ -1053,7 +1065,7 @@ function drawSetup(now: number): void {
   const w = Math.min(W - 20, 420);
   const x = (W - w) / 2;
   const k = clamp(H / 640, 0.78, 1.25);
-  const contentH = (78 + 150 + 44 * 3 + 76 + 56) * k + 20;
+  const contentH = (78 + 150 + 44 * 4 + 76 + 56) * k + 20;
   let y = Math.max(6, (H - contentH) / 2);
 
   // Title
@@ -1086,12 +1098,23 @@ function drawSetup(now: number): void {
   y += cardH + 12 * k;
 
   // Rules
-  fillRR(x, y, w, 44 * 3 * k + 4, 14, 'rgba(6,20,40,0.5)');
+  fillRR(x, y, w, 44 * 4 * k + 4, 14, 'rgba(6,20,40,0.5)');
   const ix = x + 14, iw = w - 28, rh = 44 * k;
   segmented(ix, y + 2 + (rh - 38) / 2, iw, '처음 손패', [5, 7], settings.handSize, '장', 'hand', handlers.onSetupHand);
   segmented(ix, y + 2 + rh + (rh - 38) / 2, iw, '파산 기준', [15, 20, 25], settings.bankrupt, '장', 'bank', handlers.onSetupBankrupt);
   toggleRow(ix, y + 2 + rh * 2 + (rh - 40) / 2, iw, '원카드 외치기', !settings.autoShout, 'setup:shout', () => handlers.onToggle('autoShout'), '직접', '자동');
-  y += 44 * 3 * k + 16 * k;
+  // 난이도: three buttons, the chosen one in its level colour.
+  {
+    const ry = y + 2 + rh * 3 + (rh - 38) / 2, bw = 54, gap = 6;
+    txt('난이도', ix, ry + 19, font(15, false), '#fff');
+    let bx = ix + iw - (bw * 3 + gap * 2);
+    for (let lv = 0; lv < 3; lv++) {
+      button(bx, ry + 3, bw, 32, LEVEL_NAME[lv], lv === settings.level ? LEVEL_COLOR[lv] : '#5a6b82', `level:${lv}`,
+             () => handlers.onLevel(lv), { fontPx: 14 });
+      bx += bw + gap;
+    }
+  }
+  y += 44 * 4 * k + 16 * k;
 
   const n = ids.filter(id => settings.ais[id]).length;
   button(x + w * 0.14, y, w * 0.72, 52 * k, `게임 시작 (${n + 1}명)`, '#2fa45a', 'setup:start', handlers.onSetupStart,
@@ -1106,7 +1129,8 @@ function drawSetup(now: number): void {
     fillRR(W - 10 - gs, 10, gs, gs, 8, '#1f7a5a');
   }
   addHit(W - 16 - gs, 4, gs + 12, gs + 12, handlers.onOpenSettings, 'gear');
-  txt(`버전 ${APP_VERSION}`, W / 2, H - 12, font(11, false), 'rgba(255,255,255,0.6)', 'center');
+  // On a short screen the buttons reach the bottom edge; the version is in the settings panel anyway.
+  if (y + 44 * k + 6 < H - 20) txt(`버전 ${APP_VERSION}`, W / 2, H - 12, font(11, false), 'rgba(255,255,255,0.6)', 'center');
 }
 
 // ── Frame ─────────────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@
 //   stats     lifetime record
 // Values are read once at start-up into memory; writes go out in the background.
 // If IndexedDB is unavailable (private mode, old WebView) localStorage is used instead.
-import type { AiId, GameState } from './types';
+import type { AiId, GameState, Level } from './types';
 import { isValidState } from './game';
 
 const DB_NAME = 'onecard';
@@ -19,6 +19,7 @@ export interface Settings {
   bankrupt: number;        // 15, 20 or 25
   autoShout: boolean;
   autoDraw: boolean;       // draw by itself when no card in hand can be played
+  level: Level;            // 난이도: 0 초급, 1 중급, 2 고급
   fast: boolean;           // quicker AI turns and animations
   sfx: boolean;
   music: boolean;
@@ -29,7 +30,7 @@ export interface Stats { rounds: number; wins: number; }
 
 export const settings: Settings = {
   ais: { cheolsu: true, younghee: true, dongsu: true },
-  handSize: 7, bankrupt: 20, autoShout: false, autoDraw: false, fast: false,
+  handSize: 7, bankrupt: 20, autoShout: false, autoDraw: false, fast: false, level: 1,
   sfx: true, music: true, haptics: true,
 };
 export const stats: Stats = { rounds: 0, wins: 0 };
@@ -110,6 +111,7 @@ function applySettings(v: unknown): void {
   }
   if (o.handSize === 5 || o.handSize === 7) settings.handSize = o.handSize;
   if (o.bankrupt === 15 || o.bankrupt === 20 || o.bankrupt === 25) settings.bankrupt = o.bankrupt;
+  if (o.level === 0 || o.level === 1 || o.level === 2) settings.level = o.level;
   for (const k of ['autoShout', 'autoDraw', 'fast', 'sfx', 'music', 'haptics'] as const) {
     if (typeof o[k] === 'boolean') settings[k] = o[k] as boolean;
   }

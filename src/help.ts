@@ -147,7 +147,7 @@ export function helpPages(bankrupt: number): HelpPage[] {
         title: '영희', text: '공격 카드와 조커를 쥐고 있다가 꼭 필요할 때 씁니다.' },
       { k: 'side', figs: [sign('face_dongsu_happy', undefined, 1)],
         title: '동수', text: '무엇을 낼지 아무도 모릅니다. 본인도 모릅니다.' },
-      { k: 'p', text: '오른쪽 위 톱니바퀴를 누르면 소리, 빠른 진행 같은 설정을 바꿀 수 있습니다.', note: true },
+      { k: 'p', text: '친구들이 너무 잘하면 난이도를 "초급"으로 바꾸세요. 시작 화면이나 설정(오른쪽 위 톱니바퀴)에서 바꿉니다.', note: true },
     ] },
   ];
 }

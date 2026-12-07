@@ -3,7 +3,7 @@
 // returns the events that happened, which the UI turns into animation and sound.
 // Nothing here touches the DOM or timers, so a saved state can be resumed at any
 // point and the rules can be tested under Node.
-import type { Action, AiId, Card, GameEvent, GameOptions, GameState, PlayerId, Suit } from './types';
+import type { Action, AiId, Card, GameEvent, GameOptions, GameState, Level, PlayerId, Suit } from './types';
 import { attackDraw, attackLevel, fullDeck, isJoker, leadValue, shuffle } from './cards';
 
 let rng: () => number = Math.random;
@@ -11,11 +11,19 @@ let rng: () => number = Math.random;
 export function setRng(fn: () => number): void { rng = fn; }
 export function random(): number { return rng(); }
 
-export const DEFAULT_OPTIONS: GameOptions = { handSize: 7, bankrupt: 20, autoShout: false };
+export const DEFAULT_OPTIONS: GameOptions = { handSize: 7, bankrupt: 20, autoShout: false, level: 1 };
 export const LEAD_SPREAD = 12;   // face-down cards laid out for the "who goes first" draw
 
 /** How often each AI forgets to call "원카드". */
 export const FORGET_CHANCE: Record<AiId, number> = { cheolsu: 0.3, younghee: 0.06, dongsu: 0.18 };
+/** 난이도 scales the forgetting: beginners forget more often, experts hardly ever. */
+export const FORGET_SCALE: Record<Level, number> = { 0: 1.7, 1: 1, 2: 0.3 };
+
+/** The AI level of a game (saves from before 난이도 existed have none: 중급). */
+export function levelOf(s: GameState): Level {
+  const v = s.options.level;
+  return v === 0 || v === 2 ? v : 1;
+}
 
 export function newGame(ais: AiId[], options: GameOptions): GameState {
   const ids: PlayerId[] = ['me', ...ais];
@@ -244,7 +252,7 @@ function play(s: GameState, cardId: string, suit: Suit | undefined, ev: GameEven
       ev.push({ t: 'onecard', player: pi });
     } else if (pi === 0) {
       s.needShout = true; s.shoutFor = 0;
-    } else if (rng() < FORGET_CHANCE[p.id as AiId]) {
+    } else if (rng() < FORGET_CHANCE[p.id as AiId] * FORGET_SCALE[levelOf(s)]) {
       s.needShout = true; s.shoutFor = pi;
       ev.push({ t: 'forgot', player: pi });
     } else {
@@ -339,6 +347,7 @@ export function isValidState(x: unknown): x is GameState {
   if (typeof s.stall !== 'number') return false;
   if (!Array.isArray(s.wins) || s.wins.length !== n || !Array.isArray(s.penalty) || s.penalty.length !== n) return false;
   if (!s.options || typeof s.options.handSize !== 'number' || typeof s.options.bankrupt !== 'number') return false;
+  if (s.options.level !== undefined && [0, 1, 2].indexOf(s.options.level) < 0) return false;
   if (s.suit !== null && ['s', 'h', 'd', 'c'].indexOf(s.suit) < 0) return false;
   const ids = ['me', 'cheolsu', 'younghee', 'dongsu'];
   const seenP = new Set<string>();

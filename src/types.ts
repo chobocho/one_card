@@ -38,7 +38,11 @@ export interface GameOptions {
   handSize: number;    // cards dealt to each player
   bankrupt: number;    // hand size that knocks a player out; 0 = off
   autoShout: boolean;  // call "원카드" automatically (and AIs never forget)
+  level?: Level;       // how well the AIs play; missing in saves from before 난이도 existed = 1 (중급)
 }
+
+/** AI strength: 0 초급, 1 중급, 2 고급. */
+export type Level = 0 | 1 | 2;
 
 export type OverReason = 'empty' | 'lastStanding' | 'meBankrupt' | 'stalemate';
 

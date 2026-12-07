@@ -2,9 +2,9 @@
 // Turns input into game actions, game events into animation and sound, and
 // drives the AI players and the timed prompts. The game state is saved to
 // IndexedDB after every action, so closing the page at any moment loses nothing.
-import type { Action, AiId, GameEvent, GameState, Suit } from './types';
+import type { Action, AiId, GameEvent, GameState, Level, Suit } from './types';
 import { PLAYER_NAME, SUIT_NAME, SUIT_SYMBOL, cardLabel } from './cards';
-import { DEFAULT_OPTIONS, apply, canPlay, newGame, playable, topCard } from './game';
+import { DEFAULT_OPTIONS, apply, canPlay, newGame, playable, topCard, levelOf } from './game';
 import { chooseAction } from './ai';
 import { initStorage, loadGame, saveGame, saveSettings, saveStats, settings, stats } from './persistence';
 import { loadImages } from './assets';
@@ -286,7 +286,8 @@ function startNewGame(): void {
   const ais = (['cheolsu', 'younghee', 'dongsu'] as AiId[]).filter(id => settings.ais[id]);
   if (ais.length === 0) return;
   resetView();
-  view.state = newGame(ais, { ...DEFAULT_OPTIONS, handSize: settings.handSize, bankrupt: settings.bankrupt, autoShout: settings.autoShout });
+  view.state = newGame(ais, { ...DEFAULT_OPTIONS, handSize: settings.handSize, bankrupt: settings.bankrupt, autoShout: settings.autoShout,
+                             level: settings.level });
   view.screen = 'game';
   view.modal = null;
   saveGame(view.state);
@@ -298,6 +299,7 @@ function resume(s: GameState): void {
   view.state = s;
   view.screen = 'game';
   settings.autoShout = s.options.autoShout;
+  settings.level = levelOf(s);                // the settings show what the resumed game is actually using
   const now = performance.now();
   view.thinkFor = 900;
   view.busyUntil = now + 500;                 // a short beat before anything moves
@@ -376,6 +378,13 @@ function wire(): void {
   };
   handlers.onSetupHand = n => { settings.handSize = n; saveSettings(); sfx('click'); };
   handlers.onSetupBankrupt = n => { settings.bankrupt = n; saveSettings(); sfx('click'); };
+  handlers.onLevel = n => {
+    settings.level = (n < 0 ? (settings.level + 1) % 3 : n) as Level;
+    saveSettings();
+    // Unlike the hand size, the level takes effect in the game in progress: from the AIs' next move.
+    if (view.state) { view.state.options.level = settings.level; saveGame(view.state); }
+    sfx('click');
+  };
   handlers.onSetupStart = () => { startNewGame(); };
 }
 

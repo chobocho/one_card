@@ -1,7 +1,7 @@
 // Rule tests and whole-game simulations. Run with: bash tools/test.sh
-import type { Action, AiId, Card, GameState, Suit } from '../src/types';
+import type { Action, AiId, Card, GameState, Level, Suit } from '../src/types';
 import { attackDraw, attackLevel, cardFromId, fullDeck, handOrder, leadValue } from '../src/cards';
-import { DEFAULT_OPTIONS, apply, canPlay, isValidState, newGame, nextAlive, playable, setRng } from '../src/game';
+import { DEFAULT_OPTIONS, apply, canPlay, isValidState, newGame, nextAlive, playable, setRng, levelOf } from '../src/game';
 import { bestSuit, chooseAction } from '../src/ai';
 import { helpPages } from '../src/help';
 
@@ -297,7 +297,9 @@ section('끝까지 돌려 보기(2000판)', () => {
     setRng(r);
     const nAi = 1 + (g % 3);
     const s = newGame((['cheolsu', 'younghee', 'dongsu'] as AiId[]).slice(0, nAi),
-                      { handSize: g % 2 ? 5 : 7, bankrupt: [20, 15, 0][g % 3], autoShout: g % 5 === 0 });
+                      // 파산 기준은 게임에서 고를 수 있는 세 값만 쓴다. 파산을 끈 판(0)은 화면에서 고를 수 없고, 공격 카드가 돌며
+                      // 끝나지 않는 일이 있어(README) 2만 수 안에 끝난다는 보장이 없다.
+                      { handSize: g % 2 ? 5 : 7, bankrupt: [20, 15, 25][g % 3], autoShout: g % 5 === 0, level: (g % 3) as Level });
     apply(s, { t: 'leadPick', index: Math.floor(r() * 12) });
     apply(s, { t: 'deal' });
     let steps = 0, okState = true;
@@ -330,6 +332,49 @@ section('끝까지 돌려 보기(2000판)', () => {
   ok(true, '2000판 완주');
   console.log(`   평균 ${(turns / 4000).toFixed(0)}수, 승 ${wins.join('/')}, 끝난 이유 ${JSON.stringify(reasons)}, 파산 ${bankrupts}, 다시 섞기 ${reshuffles}, 까먹음 ${forgot}`);
   ok((reasons.empty || 0) > 3000, '대부분 손패를 털어 끝난다');
+});
+
+section('난이도', () => {
+  // 사람 자리는 늘 같은 대역(중급)이 두고 상대의 난이도만 바꿔, 사람이 이기는 비율이 초급 > 중급 > 고급 인지 본다.
+  const rate = (level: Level, ais: AiId[], games: number): number => {
+    setRng(seeded(7));
+    let wins = 0;
+    for (let g = 0; g < games; g++) {
+      const s = newGame(ais, { ...DEFAULT_OPTIONS, level });
+      apply(s, { t: 'leadPick', index: 0 });
+      apply(s, { t: 'deal' });
+      let steps = 0;
+      while (s.phase !== 'over' && steps++ < 20000) {
+        if (s.phase === 'turn') apply(s, s.turn === 0 ? chooseAction(s, 0, 1) : chooseAction(s, s.turn));
+        else if (s.phase === 'chooseSuit') apply(s, { t: 'chooseSuit', suit: 'h' });
+        else if (s.phase === 'shout') apply(s, { t: 'shout' });
+        else apply(s, { t: 'catch' });
+      }
+      if (!isValidState(s) || s.phase !== 'over') ok(false, `난이도 ${level}: 판이 끝나지 않거나 상태가 깨짐`);
+      if (s.winner === 0) wins++;
+    }
+    return wins / games;
+  };
+  for (const ais of [['cheolsu'], ['cheolsu', 'younghee', 'dongsu']] as AiId[][]) {
+    const [easy, mid, hard] = ([0, 1, 2] as Level[]).map(l => rate(l, ais, 1500));
+    console.log(`   ${ais.length + 1}인 판에서 사람이 이기는 비율: 초급 ${(easy * 100).toFixed(0)}%, 중급 ${(mid * 100).toFixed(0)}%, 고급 ${(hard * 100).toFixed(0)}%`);
+    ok(easy > mid + 0.08, `${ais.length + 1}인: 초급이 중급보다 뚜렷이 쉽다 (${easy} vs ${mid})`);
+    ok(mid > hard + 0.03, `${ais.length + 1}인: 고급이 중급보다 어렵다 (${mid} vs ${hard})`);
+  }
+  // 난이도가 없는 예전 저장은 중급으로 읽고, 범위를 벗어난 값은 깨진 저장으로 본다.
+  setRng(seeded(3));
+  const old = position([['c3'], ['c4']], 'h5');
+  delete old.options.level;
+  ok(isValidState(old) && levelOf(old) === 1, '예전 저장은 중급');
+  const bad = position([['c3'], ['c4']], 'h5');
+  (bad.options as { level: number }).level = 5;
+  ok(!isValidState(bad), '범위를 벗어난 난이도');
+  // 초급이라도 마지막 한 장이 맞으면 반드시 낸다(이길 수 있는 판을 실수로 버리지 않는다).
+  const last = position([['c3'], ['h9']], 'h5', { turn: 1 });
+  last.options.level = 0;
+  let always = true;
+  for (let i = 0; i < 300; i++) if (chooseAction(last, 1).t !== 'play') always = false;
+  ok(always, '초급도 마지막 카드는 낸다');
 });
 
 section('도움말의 그림 예시는 실제 규칙과 같다', () => {
