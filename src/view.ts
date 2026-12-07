@@ -48,5 +48,6 @@ export const handlers = {
   onSetupAi: (_id: 'cheolsu' | 'younghee' | 'dongsu') => {},
   onSetupHand: (_n: number) => {},
   onSetupBankrupt: (_n: number) => {},
+  onLevel: (_n: number) => {},      // 난이도: set to this level (setup screen) or, with -1, step to the next one (settings)
   onSetupStart: () => {},
 };
