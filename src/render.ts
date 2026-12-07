@@ -777,7 +777,7 @@ function drawSettings(): void {
   blockHitsBelow();
   const s = view.state;
   const w = Math.min(W - 20, 360);
-  const rows = 5, rowH = 42;
+  const rows = 6, rowH = 42;
   const h = Math.min(H - 12, 62 + rows * rowH + 56 + 52 + 44);
   const x = (W - w) / 2, y = Math.max(6, (H - h) / 2);
   panel(x, y, w, h);
@@ -789,6 +789,7 @@ function drawSettings(): void {
   toggleRow(ix, ry, iw, '진동', settings.haptics, 'set:haptics', () => handlers.onToggle('haptics')); ry += rowH;
   toggleRow(ix, ry, iw, '빠른 진행', settings.fast, 'set:fast', () => handlers.onToggle('fast')); ry += rowH;
   toggleRow(ix, ry, iw, '원카드 외치기', !settings.autoShout, 'set:autoShout', () => handlers.onToggle('autoShout'), '직접', '자동'); ry += rowH;
+  toggleRow(ix, ry, iw, '카드 자동 뽑기', settings.autoDraw, 'set:autoDraw', () => handlers.onToggle('autoDraw')); ry += rowH;
   const bw = (iw - 10) / 2;
   ry += 6;
   if (s) {
@@ -847,6 +848,7 @@ const HELP_TEXT: [string, string[]][] = [
     '카드가 한 장 남으면 시간 안에 "원카드!" 단추를 눌러야 합니다. 놓치면 벌로 한 장을 받습니다.',
     '상대가 원카드를 까먹으면 "잡았다!" 단추로 한 장을 먹일 수 있습니다. 철수가 가장 자주 까먹습니다.',
     '설정에서 원카드 외치기를 "자동"으로 바꾸면 알아서 외칩니다.',
+    '설정에서 카드 자동 뽑기를 켜면 낼 카드가 없을 때 알아서 뽑습니다(공격을 못 막을 때는 쌓인 만큼 받습니다).',
     '손패가 파산 기준(기본 20장)에 이르면 파산해 그 판에서 빠집니다. 내가 파산하면 판이 끝납니다.',
   ]],
   ['함께하는 친구들', [

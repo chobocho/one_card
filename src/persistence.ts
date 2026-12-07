@@ -18,6 +18,7 @@ export interface Settings {
   handSize: number;        // 5 or 7
   bankrupt: number;        // 15, 20 or 25
   autoShout: boolean;
+  autoDraw: boolean;       // draw by itself when no card in hand can be played
   fast: boolean;           // quicker AI turns and animations
   sfx: boolean;
   music: boolean;
@@ -28,7 +29,7 @@ export interface Stats { rounds: number; wins: number; }
 
 export const settings: Settings = {
   ais: { cheolsu: true, younghee: true, dongsu: true },
-  handSize: 7, bankrupt: 20, autoShout: false, fast: false,
+  handSize: 7, bankrupt: 20, autoShout: false, autoDraw: false, fast: false,
   sfx: true, music: true, haptics: true,
 };
 export const stats: Stats = { rounds: 0, wins: 0 };
@@ -109,7 +110,7 @@ function applySettings(v: unknown): void {
   }
   if (o.handSize === 5 || o.handSize === 7) settings.handSize = o.handSize;
   if (o.bankrupt === 15 || o.bankrupt === 20 || o.bankrupt === 25) settings.bankrupt = o.bankrupt;
-  for (const k of ['autoShout', 'fast', 'sfx', 'music', 'haptics'] as const) {
+  for (const k of ['autoShout', 'autoDraw', 'fast', 'sfx', 'music', 'haptics'] as const) {
     if (typeof o[k] === 'boolean') settings[k] = o[k] as boolean;
   }
 }

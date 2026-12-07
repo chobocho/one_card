@@ -4,7 +4,7 @@
 // IndexedDB after every action, so closing the page at any moment loses nothing.
 import type { Action, AiId, GameEvent, GameState, Suit } from './types';
 import { PLAYER_NAME, SUIT_NAME, SUIT_SYMBOL, cardLabel } from './cards';
-import { DEFAULT_OPTIONS, apply, canPlay, newGame, topCard } from './game';
+import { DEFAULT_OPTIONS, apply, canPlay, newGame, playable, topCard } from './game';
 import { chooseAction } from './ai';
 import { initStorage, loadGame, saveGame, saveSettings, saveStats, settings, stats } from './persistence';
 import { loadImages } from './assets';
@@ -20,6 +20,7 @@ import type { Layout } from './render';
 import { handlers, view } from './view';
 import type { Rect } from './view';
 
+const AUTO_DRAW_MS = 750;       // with 카드 자동 뽑기 on: the pause before drawing when nothing can be played
 const LEAD_AUTO_MS = 3200;      // the game starts by itself this long after the lead cards are shown
 
 function speed(): number { return settings.fast ? 0.55 : 1; }
@@ -261,6 +262,17 @@ function dispatch(a: Action): void {
   present(s, events, before, now);
 }
 
+/** 카드 자동 뽑기: the human has nothing to play, so draw for them and say so. */
+function autoDraw(s: GameState, now: number): void {
+  const attacked = s.attack > 0;
+  const before = s.players[0].hand.length;
+  dispatch({ t: 'draw' });
+  const got = s.players[0].hand.length - before;
+  if (got <= 0) return;                         // nothing left to draw (that case shows its own message)
+  const text = attacked ? `막을 카드가 없어 자동으로 ${got}장을 받았습니다` : '낼 카드가 없어 자동으로 한 장 뽑았습니다';
+  view.toast = { text, start: now, until: now + 2200 };
+}
+
 // ── Starting, resuming, leaving ───────────────────────────────────────────────
 function resetView(): void {
   clearAnims();
@@ -379,7 +391,11 @@ function tick(now: number): void {
   if (view.screen === 'game' && s && !view.modal && now >= view.busyUntil) {
     view.stepTimer += dt;
     if (s.phase === 'turn') {
-      if (s.turn !== 0 && view.stepTimer >= view.thinkFor) dispatch(chooseAction(s, s.turn));
+      if (s.turn !== 0) {
+        if (view.stepTimer >= view.thinkFor) dispatch(chooseAction(s, s.turn));
+      } else if (settings.autoDraw && view.stepTimer >= AUTO_DRAW_MS * speed() && playable(s, 0).length === 0) {
+        autoDraw(s, now);
+      }
     } else if (s.phase === 'shout') {
       if (view.stepTimer >= SHOUT_MS) dispatch({ t: 'shoutTimeout' });
     } else if (s.phase === 'catch') {
