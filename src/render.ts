@@ -767,11 +767,12 @@ function drawOver(s: GameState, now: number): void {
 }
 
 // ── Settings, help, confirm ───────────────────────────────────────────────────
+/** One settings line: label on the left, on/off button on the right. `rowH` is the line height (smaller on short screens). */
 function toggleRow(x: number, y: number, w: number, label: string, on: boolean, tagId: string, fn: () => void,
-                   onText = '켬', offText = '끔'): void {
-  txt(label, x, y + 20, font(15, false), '#fff');
-  const bw = 78, bh = 32;
-  button(x + w - bw, y + 4, bw, bh, on ? onText : offText, on ? '#2fa45a' : '#5a6b82', tagId, fn, { fontPx: 14 });
+                   onText = '켬', offText = '끔', rowH = 42): void {
+  txt(label, x, y + rowH / 2 - 1, font(15, false), '#fff');
+  const bw = 78, bh = Math.min(32, rowH - 6);
+  button(x + w - bw, y + (rowH - bh) / 2 - 1, bw, bh, on ? onText : offText, on ? '#2fa45a' : '#5a6b82', tagId, fn, { fontPx: 14 });
 }
 
 function drawSettings(): void {
@@ -779,30 +780,43 @@ function drawSettings(): void {
   blockHitsBelow();
   const s = view.state;
   const w = Math.min(W - 20, 360);
-  const rows = 6, rowH = 42;
-  const h = Math.min(H - 12, 62 + rows * rowH + 56 + 52 + 44);
+  // Fixed parts: title 54, gap 6, two button rows (bh + 10 gap + bh), footer line 30.
+  // On a short screen (a folded phone's cover display) the toggle lines shrink first,
+  // then the buttons, so the footer text always has its own line under "닫기".
+  const rows = 6, avail = H - 12;
+  const need = (rh: number, b: number): number => 54 + rows * rh + 6 + b * 2 + 10 + 30;
+  let rowH = 42, bh = 42;
+  if (need(rowH, bh) > avail) rowH = clamp(Math.floor((avail - need(0, bh)) / rows), 30, 42);
+  if (need(rowH, bh) > avail) bh = clamp(Math.floor((avail - need(rowH, 0)) / 2), 32, 42);
+  const h = need(rowH, bh);
   const x = (W - w) / 2, y = Math.max(6, (H - h) / 2);
   panel(x, y, w, h);
   txt('설정', W / 2, y + 30, font(20), '#ffe9a8', 'center');
   const ix = x + 20, iw = w - 40;
   let ry = y + 54;
-  toggleRow(ix, ry, iw, '효과음', settings.sfx, 'set:sfx', () => handlers.onToggle('sfx')); ry += rowH;
-  toggleRow(ix, ry, iw, '음악', settings.music, 'set:music', () => handlers.onToggle('music')); ry += rowH;
-  toggleRow(ix, ry, iw, '진동', settings.haptics, 'set:haptics', () => handlers.onToggle('haptics')); ry += rowH;
-  toggleRow(ix, ry, iw, '빠른 진행', settings.fast, 'set:fast', () => handlers.onToggle('fast')); ry += rowH;
-  toggleRow(ix, ry, iw, '원카드 외치기', !settings.autoShout, 'set:autoShout', () => handlers.onToggle('autoShout'), '직접', '자동'); ry += rowH;
-  toggleRow(ix, ry, iw, '카드 자동 뽑기', settings.autoDraw, 'set:autoDraw', () => handlers.onToggle('autoDraw')); ry += rowH;
+  const row = (label: string, on: boolean, key: 'sfx' | 'music' | 'haptics' | 'fast' | 'autoShout' | 'autoDraw',
+               onText?: string, offText?: string): void => {
+    toggleRow(ix, ry, iw, label, on, 'set:' + key, () => handlers.onToggle(key), onText, offText, rowH);
+    ry += rowH;
+  };
+  row('효과음', settings.sfx, 'sfx');
+  row('음악', settings.music, 'music');
+  row('진동', settings.haptics, 'haptics');
+  row('빠른 진행', settings.fast, 'fast');
+  row('원카드 외치기', !settings.autoShout, 'autoShout', '직접', '자동');
+  row('카드 자동 뽑기', settings.autoDraw, 'autoDraw');
   const bw = (iw - 10) / 2;
   ry += 6;
   if (s) {
-    button(ix, ry, bw, 42, '도움말', '#2f7fd0', 'set:help', handlers.onOpenHelp);
-    button(ix + bw + 10, ry, bw, 42, '새 게임', '#c8323c', 'set:new', handlers.onNewGame);
+    button(ix, ry, bw, bh, '도움말', '#2f7fd0', 'set:help', handlers.onOpenHelp);
+    button(ix + bw + 10, ry, bw, bh, '새 게임', '#c8323c', 'set:new', handlers.onNewGame);
   } else {
-    button(ix, ry, iw, 42, '도움말', '#2f7fd0', 'set:help', handlers.onOpenHelp);
+    button(ix, ry, iw, bh, '도움말', '#2f7fd0', 'set:help', handlers.onOpenHelp);
   }
-  ry += 52;
-  button(ix, ry, iw, 42, '닫기', '#5a6b82', 'set:close', handlers.onCloseModal);
-  txt(`전적 ${stats.rounds}판 ${stats.wins}승  ·  저장 ${storageKind()}  ·  버전 ${APP_VERSION}`, W / 2, y + h - 18,
+  ry += bh + 10;
+  button(ix, ry, iw, bh, '닫기', '#5a6b82', 'set:close', handlers.onCloseModal);
+  // The footer sits on its own line below the button (the button's shadow reaches 3px under it).
+  txt(`전적 ${stats.rounds}판 ${stats.wins}승  ·  저장 ${storageKind()}  ·  버전 ${APP_VERSION}`, W / 2, ry + bh + 17,
       font(11, false), 'rgba(255,255,255,0.7)', 'center', 'middle', w - 20);
 }
 
