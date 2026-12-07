@@ -196,6 +196,9 @@ function hash(id: string): number {
 // ── Layout ────────────────────────────────────────────────────────────────────
 export interface HandGeom { cw: number; ch: number; rows: number; per: number; step: number; rowStep: number; top: number; }
 
+/** How far a playable card rises out of the hand on the human's turn, as a fraction of the card height. */
+const HAND_LIFT = 0.18;
+
 export function handGeom(n: number): HandGeom {
   const pad = 8, availW = W - pad * 2;
   let cw = clamp(W / 5.2, 54, 96);
@@ -227,7 +230,7 @@ export function lay(s: GameState): Layout {
   const seatH = av + mw * 1.5 + 34;
   const hand = handGeom(s.players[0].hand.length);
   const meH = 46;
-  const meY = hand.top - hand.ch * 0.12 - 6 - meH;
+  const meY = hand.top - hand.ch * HAND_LIFT - 6 - meH;
   const tableTop = headerH + seatH + 4, tableBottom = meY - 4;
   const regionH = Math.max(60, tableBottom - tableTop);
   const ph = Math.min(regionH * 0.6, 180, W * 0.27 * 1.5);
@@ -282,7 +285,7 @@ export function handRects(s: GameState, l: Layout = lay(s)): Map<string, Rect> {
     const x0 = (W - rowW) / 2;
     const y = g.top + r * g.rowStep;
     row.forEach((c, k) => {
-      const lift = mine && canPlay(s, c) ? g.ch * 0.12 : 0;
+      const lift = mine && canPlay(s, c) ? g.ch * HAND_LIFT : 0;
       out.set(c.id, { x: x0 + k * g.step, y: y - lift, w: g.cw, h: g.ch });
     });
   }
@@ -449,7 +452,26 @@ function drawHand(l: Layout, s: GameState, now: number, hidden: Set<string>): vo
   const rects = handRects(s, l);
   const mine = myTurn(s);
   const busy = now < view.busyUntil;
-  for (const c of sortedHand(s)) {
+  // Draw order = stacking order. The hand is sorted by suit and fanned left to right,
+  // so a playable card can sit under an unplayable one to its right.
+  //  - Roomy hand (cards at least 60% apart, about seven cards on a phone): within each
+  //    row the unplayable cards go down first and the playable ones on top. The covered
+  //    neighbour still shows a strip of its face on the right.
+  //  - Crowded hand: putting a playable card on top would hide its right neighbour
+  //    completely, so the order stays left to right; the playable cards stand out by
+  //    being raised (HAND_LIFT) and they win the press where cards overlap (see below).
+  // Positions never change, so the hand does not shuffle about when the turn changes.
+  const sorted = sortedHand(s);
+  const roomy = l.hand.step >= l.hand.cw * 0.6;
+  const order: Card[] = [];       // stacking order on screen
+  const hitOrder: Card[] = [];    // press order: the last area added wins where cards overlap
+  for (let i = 0; i < sorted.length; i += l.hand.per) {
+    const row = sorted.slice(i, i + l.hand.per);
+    const split = mine ? [...row.filter(c => !canPlay(s, c)), ...row.filter(c => canPlay(s, c))] : row;
+    order.push(...(roomy ? split : row));
+    hitOrder.push(...split);      // a playable card always wins the press over an unplayable one in its row
+  }
+  for (const c of order) {
     const r = rects.get(c.id)!;
     if (hidden.has(c.id)) continue;
     const ok = mine && canPlay(s, c);
@@ -467,6 +489,10 @@ function drawHand(l: Layout, s: GameState, now: number, hidden: Set<string>): vo
       const pulse = 0.5 + 0.5 * Math.sin(now / 260);
       strokeRR(r.x + 1, r.y + 1 - (pressed ? 6 : 0), r.w - 2, r.h - 2, r.w * 0.07, `rgba(255,216,74,${0.65 + 0.35 * pulse})`, 2.5);
     }
+  }
+  for (const c of hitOrder) {
+    const r = rects.get(c.id)!;
+    if (hidden.has(c.id)) continue;
     addHit(r.x, r.y, r.w, r.h + (r.y + r.h > H - 12 ? 12 : 0), () => handlers.onCard(c.id), 'card:' + c.id);
   }
 }
