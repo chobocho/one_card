@@ -1,6 +1,6 @@
 {
   "name": "one_card",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "원카드 — 철수·영희·동수와 함께 치는 1인용 웹 카드 게임",
   "private": true,
   "scripts": {
