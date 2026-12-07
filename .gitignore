@@ -1,7 +1,2 @@
-node_modules/
-dist/
-app/
-.test-out/
 .idea/
-*.log
-release/
+upload.sh
