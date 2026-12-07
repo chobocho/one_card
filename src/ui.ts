@@ -350,8 +350,8 @@ function wire(): void {
   handlers.onNewGame = () => { sfx('click'); if (view.state) view.modal = 'confirmNew'; else view.modal = null; };
   handlers.onConfirmNew = yes => { sfx('click'); if (yes) backToSetup(); else view.modal = null; };
   handlers.onOpenSettings = () => { sfx('click'); view.modal = 'settings'; };
-  handlers.onCloseModal = () => { sfx('click'); view.modal = view.modal === 'help' ? 'settings' : null; };
-  handlers.onOpenHelp = () => { sfx('click'); view.helpPage = 0; view.modal = 'help'; };
+  handlers.onCloseModal = () => { sfx('click'); view.modal = view.modal === 'help' ? view.helpBack : null; };
+  handlers.onOpenHelp = () => { sfx('click'); view.helpBack = view.modal === 'settings' ? 'settings' : null; view.helpPage = 0; view.modal = 'help'; };
   handlers.onHelpPage = d => { sfx('click'); view.helpPage = Math.max(0, view.helpPage + d); };
   handlers.onToggle = key => {
     settings[key] = !settings[key];

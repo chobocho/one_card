@@ -12,6 +12,7 @@ export const view = {
   state: null as GameState | null,
   modal: null as null | 'settings' | 'help' | 'confirmNew',
   helpPage: 0,
+  helpBack: null as null | 'settings',   // where closing the help returns to (it opens from the settings or the setup screen)
   busyUntil: 0,            // animations of the last action run until then; AI and timers wait
   stepTimer: 0,            // ms spent (not busy, no modal) since the last action
   thinkFor: 700,           // how long the AI "thinks" before this move
