@@ -1,6 +1,6 @@
 // ── Assets ──────────────────────────────────────────────────────────────────
 // Two sheets, both from the gamemaker asset packs:
-//   asset/img/onecard_tiles.png  "원카드판" pack: 8 columns × 4 rows of 128px cells
+//   asset/img/onecard_tiles.png  "원카드판" pack: 8 columns × 5 rows of 128px cells
 //   asset/img/cards.png          "트럼프 카드" pack: 13 columns × 5 rows of 128×192 cards
 // Cell layout mirrors gamemaker/core/packs/onecard.py (CELL_KEYS).
 import type { Card, PlayerId, Suit } from './types';
@@ -20,6 +20,8 @@ const CELL_KEYS = [
   'face_dongsu_normal', 'face_dongsu_happy', 'face_dongsu_sad',
   'face_me_normal', 'face_me_happy', 'face_me_sad',
   'crown', 'skull', 'btn_gear', 'p_spark',
+  // Guide signs for the picture help (placed between cards to show a rule)
+  'guide_arrow', 'guide_plus', 'guide_ok', 'guide_no', 'guide_tap', 'guide_star', 'guide_skip', 'guide_again',
 ] as const;
 export type CellKey = typeof CELL_KEYS[number];
 export type Mood = 'normal' | 'happy' | 'sad';

@@ -3,6 +3,7 @@ import type { Action, AiId, Card, GameState, Suit } from '../src/types';
 import { attackDraw, attackLevel, cardFromId, fullDeck, handOrder, leadValue } from '../src/cards';
 import { DEFAULT_OPTIONS, apply, canPlay, isValidState, newGame, nextAlive, playable, setRng } from '../src/game';
 import { bestSuit, chooseAction } from '../src/ai';
+import { helpPages } from '../src/help';
 
 let passed = 0, failed = 0;
 function ok(cond: boolean, msg: string): void {
@@ -329,6 +330,52 @@ section('끝까지 돌려 보기(2000판)', () => {
   ok(true, '2000판 완주');
   console.log(`   평균 ${(turns / 4000).toFixed(0)}수, 승 ${wins.join('/')}, 끝난 이유 ${JSON.stringify(reasons)}, 파산 ${bankrupts}, 다시 섞기 ${reshuffles}, 까먹음 ${forgot}`);
   ok((reasons.empty || 0) > 3000, '대부분 손패를 털어 끝난다');
+});
+
+section('도움말의 그림 예시는 실제 규칙과 같다', () => {
+  // Every row that names the table card (`on`) is replayed against canPlay: a card
+  // marked ○ must be playable there and a card marked ✕ must not.
+  let rows = 0, marks = 0;
+  const pages = helpPages(20);
+  for (const page of pages) {
+    for (const b of page.blocks) {
+      const figs = b.k === 'p' ? [] : b.figs;
+      for (const f of figs) if (f.k === 'card') ok(cardFromId(f.id) !== null, `${page.title}: 없는 카드 ${f.id}`);
+      if (b.k !== 'row' || !b.on) continue;
+      rows++;
+      const top = C(b.on.top);
+      const s = position([['c3'], ['c4']], b.on.top, { attack: b.on.attack ? attackDraw(top) : 0 });
+      for (const f of b.figs) {
+        if (f.k !== 'card' || !f.mark) continue;
+        marks++;
+        eq(canPlay(s, C(f.id)), f.mark === 'ok', `${page.title}: ${b.on.top} 위에 ${f.id}`);
+      }
+    }
+  }
+  ok(rows >= 2 && marks >= 7, `검사한 예시 ${rows}줄 ${marks}장`);
+  // "센 공격은 이렇게 막아요" 쪽의 그림: 왼쪽 카드의 공격을 오른쪽 ○ 카드가 막는다.
+  const strong = pages.find(p => p.title === '센 공격은 이렇게 막아요')!;
+  for (const b of strong.blocks) {
+    if (b.k !== 'side' || b.figs[0].k !== 'card') continue;
+    const topId = b.figs[0].id;
+    const s = position([['c3'], ['c4']], topId, { attack: attackDraw(C(topId)) });
+    for (const f of b.figs.slice(1)) if (f.k === 'card' && f.mark) eq(canPlay(s, C(f.id)), f.mark === 'ok', `${topId} 를 ${f.id} 로 막기`);
+  }
+  // 글로만 적은 규칙도 확인한다.
+  const a = position([['c3'], ['c4']], 'h1', { attack: 3 });
+  eq(canPlay(a, C('h2')), false, 'A 는 2 로 못 막는다');
+  const jc = position([['c3'], ['c4']], 'jc', { attack: 7, suit: null });
+  eq(playable(jc, 0).length + fullDeck().filter(c => c.id !== 'jc' && canPlay(jc, c)).length, 0, '컬러 조커는 아무도 못 막는다');
+  const jb = position([['c3'], ['c4']], 'jb', { attack: 5, suit: null });
+  eq(fullDeck().filter(c => c.id !== 'jb' && canPlay(jb, c)).map(c => c.id), ['jc'], '흑백 조커는 컬러 조커로만');
+  const sa = position([['c3'], ['c4']], 's1', { attack: 5 });
+  eq(fullDeck().filter(c => c.id !== 's1' && canPlay(sa, c)).map(c => c.id), ['jb', 'jc'], '♠A 는 조커로만');
+  const free = position([['c3'], ['c4']], 'jb', { attack: 0, suit: null });
+  eq(fullDeck().filter(c => c.id !== 'jb' && canPlay(free, c)).length, 53, '조커 공격이 끝나면 아무 카드나');
+  ok(leadValue(C('jc')) > leadValue(C('jb')) && leadValue(C('jb')) > leadValue(C('h1')) && leadValue(C('h1')) > leadValue(C('h13'))
+     && leadValue(C('h3')) > leadValue(C('h2')), '패 순서: 컬러 조커 > 흑백 조커 > A > K … > 2');
+  ok(leadValue(C('s5')) > leadValue(C('d5')) && leadValue(C('d5')) > leadValue(C('h5')) && leadValue(C('h5')) > leadValue(C('c5')),
+     '무늬 순서: ♠ > ◆ > ♥ > ♣');
 });
 
 console.log(`\nTests: ${passed + failed}  Passed: ${passed}  Failed: ${failed}`);

@@ -2,7 +2,9 @@
 // Everything is drawn on one canvas. Each frame rebuilds the list of hit areas,
 // so input always matches what is on screen.
 import type { AiId, Card, GameState, PlayerId, Suit } from './types';
-import { PLAYER_NAME, SUITS, SUIT_NAME, SUIT_SYMBOL, cardLabel, handOrder, isJoker } from './cards';
+import { PLAYER_NAME, SUITS, SUIT_NAME, SUIT_SYMBOL, cardFromId, cardLabel, handOrder, isJoker } from './cards';
+import { helpPages } from './help';
+import type { Fig, HelpPage } from './help';
 import { canPlay, playable, topCard } from './game';
 import { APP_VERSION } from './version';
 import { settings, stats, storageKind } from './persistence';
@@ -817,46 +819,11 @@ function drawConfirm(): void {
   button(x + 20 + bw + 10, y + h - 62, bw, 44, '새 게임', '#c8323c', 'cf:yes', () => handlers.onConfirmNew(true));
 }
 
-interface HelpLine { text: string; head: boolean; }
-const HELP_TEXT: [string, string[]][] = [
-  ['이기는 법', [
-    '손에 든 카드를 가장 먼저 모두 내면 이깁니다.',
-    '바닥에 놓인 카드와 무늬가 같거나 숫자가 같은 카드를 한 장 낼 수 있습니다.',
-    '낼 카드가 없으면 덱에서 한 장을 뽑고 차례를 넘깁니다.',
-  ]],
-  ['선 뽑기', [
-    '첫 판은 모두가 카드를 한 장씩 뽑아 가장 높은 사람이 먼저 시작합니다.',
-    '컬러 조커 > 흑백 조커 > A > K > Q > J > 10 … 2 순서이고, 숫자가 같으면 ♠ > ◆ > ♥ > ♣ 입니다.',
-    '다음 판부터는 앞 판에서 이긴 사람이 선입니다.',
-  ]],
-  ['공격 카드', [
-    '2는 2장, A는 3장, ♠A는 5장, 흑백 조커는 5장, 컬러 조커는 7장을 다음 사람에게 먹입니다.',
-    '공격받은 사람은 같거나 더 센 공격 카드로 받아칠 수 있고, 그러면 장수가 쌓여 다음 사람에게 넘어갑니다.',
-    '받아칠 때도 무늬나 숫자가 맞아야 합니다. 2 위에는 다른 2나 같은 무늬 A, A 위에는 다른 A를 낼 수 있습니다.',
-    '조커는 언제든 낼 수 있습니다. ♠A는 조커로만, 흑백 조커는 컬러 조커로만 막을 수 있고 컬러 조커는 막을 수 없습니다.',
-    '못 막으면 쌓인 만큼 카드를 받고 차례를 넘깁니다.',
-  ]],
-  ['특수 카드', [
-    'J: 다음 사람을 건너뜁니다.',
-    'Q: 도는 방향을 반대로 바꿉니다. 둘이서 할 때는 한 번 더 냅니다.',
-    'K: 한 번 더 냅니다.',
-    '7: 원하는 무늬로 바꿉니다.',
-    '조커가 놓인 뒤 공격이 끝나면 아무 카드나 낼 수 있습니다.',
-    '판을 시작할 때 처음 놓이는 카드의 효과는 적용되지 않습니다.',
-  ]],
-  ['원카드와 파산', [
-    '카드가 한 장 남으면 시간 안에 "원카드!" 단추를 눌러야 합니다. 놓치면 벌로 한 장을 받습니다.',
-    '상대가 원카드를 까먹으면 "잡았다!" 단추로 한 장을 먹일 수 있습니다. 철수가 가장 자주 까먹습니다.',
-    '설정에서 원카드 외치기를 "자동"으로 바꾸면 알아서 외칩니다.',
-    '설정에서 카드 자동 뽑기를 켜면 낼 카드가 없을 때 알아서 뽑습니다(공격을 못 막을 때는 쌓인 만큼 받습니다).',
-    '손패가 파산 기준(기본 20장)에 이르면 파산해 그 판에서 빠집니다. 내가 파산하면 판이 끝납니다.',
-  ]],
-  ['함께하는 친구들', [
-    '철수: 공격 카드를 아끼지 않는 싸움꾼. 덤벙대서 원카드를 잘 까먹습니다.',
-    '영희: 공격 카드와 조커를 쥐고 있다가 결정적일 때 씁니다.',
-    '동수: 무엇을 낼지 아무도 모릅니다. 본인도 모릅니다.',
-  ]],
-];
+// ── Picture help ──────────────────────────────────────────────────────────────
+// The pages are data (src/help.ts). Here each page is laid out once into a list
+// of draw operations and cached; the per-frame cost is just replaying that list.
+// A page that does not fit the panel is laid out again at a smaller scale, so the
+// text is as large as the screen allows (the reader may be far-sighted).
 
 function wrap(text: string, maxW: number, f: string): string[] {
   ctx.font = f;
@@ -871,45 +838,160 @@ function wrap(text: string, maxW: number, f: string): string[] {
   return out;
 }
 
-function helpPages(maxW: number, perPage: number): HelpLine[][] {
-  const pages: HelpLine[][] = [];
-  let cur: HelpLine[] = [];
-  for (const [head, items] of HELP_TEXT) {
-    const block: HelpLine[] = [{ text: head, head: true }];
-    for (const it of items) {
-      wrap(it, maxW - 14, font(13, false)).forEach((t, k) => block.push({ text: (k === 0 ? '· ' : '  ') + t, head: false }));
-    }
-    if (cur.length && cur.length + block.length + 1 > perPage) { pages.push(cur); cur = []; }
-    if (cur.length) cur.push({ text: '', head: false });
-    cur.push(...block);
-    while (cur.length > perPage) { pages.push(cur.slice(0, perPage)); cur = cur.slice(perPage); }
+type HelpOp = (ox: number, oy: number) => void;
+interface HelpLayout { ops: HelpOp[]; height: number; }
+
+// Tried from the largest down: a short page is enlarged to fill the panel, a long one shrinks until it fits.
+const HELP_SCALES = [1.4, 1.3, 1.2, 1.1, 1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
+const HELP_BODY = '#ffffff', HELP_NOTE = '#ffe9a8', HELP_LABEL = '#d7e6f5';
+
+/** Draws one picture with its top-left corner at (x, y); `cw` is the card width of the row. */
+function helpFig(f: Fig, x: number, y: number, w: number, cw: number): void {
+  const ch = cw * 1.5;
+  if (f.k === 'card') {
+    const c = cardFromId(f.id);
+    if (!c) return;
+    drawCardImg(cardFace(c), x, y, cw, ch);
+    // A card that cannot be played is darkened the same way as in the hand.
+    if (f.mark === 'no') fillRR(x, y, cw, ch, cw * 0.07, 'rgba(8,16,36,0.5)');
+  } else if (f.k === 'back') {
+    drawCardImg(cardBack(), x, y, cw, ch);
+  } else if (f.k === 'cell') {
+    drawCell(ctx, f.cell, x + w / 2, y + ch / 2, w, f.tint ? { tint: f.tint } : undefined);
+  } else {
+    txt(f.text, x + w / 2, y + ch / 2, font(cw * 0.5), f.color || '#ffd84a', 'center');
   }
-  if (cur.length) pages.push(cur);
-  return pages;
+}
+
+function helpFigWidth(f: Fig, cw: number): number {
+  if (f.k === 'card' || f.k === 'back') return cw;
+  if (f.k === 'cell') return cw * (f.size ?? 0.55);
+  return cw * 0.34;
+}
+
+/**
+ * Lays a row of pictures out inside `availW`, centred (or left-aligned when `left`).
+ * Returns the height used. Marks (○ / ✕) and labels go under the pictures.
+ */
+function helpRow(figs: Fig[], availW: number, cwWanted: number, k: number, left: boolean, ops: HelpOp[], y0: number, x0: number): { w: number; h: number } {
+  const unit = figs.reduce((a, f) => a + helpFigWidth(f, 1), 0) + 0.1 * (figs.length - 1);   // width in card widths, gaps included
+  const cw = Math.min(cwWanted, availW / unit);
+  const ch = cw * 1.5, gap = cw * 0.1;
+  const total = unit * cw;
+  const hasMark = figs.some(f => f.k === 'card' && f.mark);
+  const markS = cw * 0.46;
+  const labelPx = Math.max(11, Math.min(14 * k, cw * 0.27));
+  const labelLH = labelPx * 1.25;
+  const lines = figs.reduce((a, f) => Math.max(a, 'label' in f && f.label ? f.label.split('\n').length : 0), 0);
+  let x = x0 + (left ? 0 : (availW - total) / 2);
+  for (const f of figs) {
+    const w = helpFigWidth(f, cw), fx = x;
+    ops.push((ox, oy) => {
+      helpFig(f, ox + fx, oy + y0, w, cw);
+      let ly = oy + y0 + ch + 3;
+      if (f.k === 'card' && f.mark) drawCell(ctx, f.mark === 'ok' ? 'guide_ok' : 'guide_no', ox + fx + w / 2, ly + markS / 2, markS);
+      if (hasMark) ly += markS + 1;
+      if ('label' in f && f.label) {
+        f.label.split('\n').forEach((t, i) => {
+          txt(t, ox + fx + w / 2, ly + labelLH * (i + 0.5), font(labelPx), HELP_LABEL, 'center', 'middle', Math.max(w, cw) + gap);
+        });
+      }
+    });
+    x += w + gap;
+  }
+  return { w: total, h: ch + 3 + (hasMark ? markS + 1 : 0) + lines * labelLH + (lines ? 2 : 0) };
+}
+
+function layoutHelpPage(page: HelpPage, w: number, k: number): HelpLayout {
+  const ops: HelpOp[] = [];
+  const bodyPx = 17 * k, bodyLH = bodyPx * 1.42, gapY = 11 * k;
+  const bodyF = font(bodyPx, false);
+  let y = 0;
+  for (const b of page.blocks) {
+    if (b.k === 'p') {
+      // A tip: a star in front, warm colour.
+      const indent = b.note ? bodyPx * 1.35 : 0;
+      const lines = wrap(b.text, w - indent, bodyF);
+      const y0 = y;
+      ops.push((ox, oy) => {
+        if (b.note) drawCell(ctx, 'guide_star', ox + bodyPx * 0.55, oy + y0 + bodyLH / 2, bodyPx * 1.15);
+        lines.forEach((t, i) => txt(t, ox + indent, oy + y0 + bodyLH * (i + 0.5), bodyF, b.note ? HELP_NOTE : HELP_BODY));
+      });
+      y += lines.length * bodyLH + gapY;
+    } else if (b.k === 'row') {
+      // Pictures sit on a darker strip so the white cards stand out from the panel.
+      const pad = 8 * k, y0 = y;
+      const mark = ops.length;
+      const r = helpRow(b.figs, w - pad * 2, 66 * k * (b.scale || 1), k, false, ops, y0 + pad, pad);
+      const h = r.h + pad * 2;
+      ops.splice(mark, 0, (ox, oy) => fillRR(ox, oy + y0, w, h, 12, 'rgba(6,20,40,0.42)'));
+      y += h + gapY;
+    } else {
+      // Pictures on the left (at most 56% of the width), heading and text on the right.
+      const pad = 7 * k, y0 = y;
+      const mark = ops.length;
+      const r = helpRow(b.figs, w * 0.56 - pad, 50 * k, k, true, ops, y0 + pad, pad);
+      const tx = pad + Math.max(r.w, 50 * k * 1.9) + 10 * k;
+      const headPx = 17 * k, textPx = 15.5 * k, textLH = textPx * 1.36;
+      const lines = wrap(b.text, w - tx - pad, font(textPx, false));
+      const textH = headPx * 1.4 + lines.length * textLH;
+      const h = Math.max(r.h, textH) + pad * 2;
+      const ty = y0 + (h - textH) / 2;
+      ops.splice(mark, 0, (ox, oy) => fillRR(ox, oy + y0, w, h, 12, 'rgba(6,20,40,0.42)'));
+      ops.push((ox, oy) => {
+        txt(b.title, ox + tx, oy + ty + headPx * 0.7, font(headPx), '#ffd84a');
+        lines.forEach((t, i) => txt(t, ox + tx, oy + ty + headPx * 1.4 + textLH * (i + 0.5), font(textPx, false), HELP_BODY));
+      });
+      y += h + gapY;
+    }
+  }
+  return { ops, height: y - gapY };
+}
+
+const helpCache = new Map<string, HelpLayout>();
+
+/** The largest layout of the page that fits `maxH` (cached per page and panel size). */
+function fitHelpPage(page: HelpPage, index: number, w: number, maxH: number, bankrupt: number): HelpLayout {
+  const key = `${index}|${Math.round(w)}|${Math.round(maxH)}|${bankrupt}`;
+  let hit = helpCache.get(key);
+  if (hit) return hit;
+  if (helpCache.size > 64) helpCache.clear();          // the window was resized many times
+  for (const k of HELP_SCALES) {
+    hit = layoutHelpPage(page, w, k);
+    if (hit.height <= maxH) break;
+  }
+  helpCache.set(key, hit!);
+  return hit!;
 }
 
 function drawHelp(): void {
-  dimScreen();
+  dimScreen(0.72);
   blockHitsBelow();
-  const w = Math.min(W - 16, 440), h = Math.min(H - 12, 560);
+  // The help takes nearly the whole screen: room for big pictures and big text.
+  const w = Math.min(W - 10, 520), h = H - 10;
   const x = (W - w) / 2, y = (H - h) / 2;
   panel(x, y, w, h);
-  const lineH = 20;
-  const per = Math.max(5, Math.floor((h - 52 - 66) / lineH));
-  const pages = helpPages(w - 36, per);
+  const bankrupt = view.state ? view.state.options.bankrupt : settings.bankrupt;
+  const pages = helpPages(bankrupt);
   const page = clamp(view.helpPage, 0, pages.length - 1);
   view.helpPage = page;
-  txt(`도움말 (${page + 1}/${pages.length})`, W / 2, y + 28, font(18), '#ffe9a8', 'center');
-  let ly = y + 58;
-  for (const line of pages[page]) {
-    if (line.head) txt(line.text, x + 18, ly, font(15), '#ffd84a');
-    else txt(line.text, x + 18, ly, font(13, false), '#fff', 'left', 'middle', w - 36);
-    ly += lineH;
-  }
-  const bw = (w - 32 - 20) / 3, by = y + h - 56;
-  button(x + 16, by, bw, 42, '이전', '#2f7fd0', 'help:prev', () => handlers.onHelpPage(-1), { enabled: page > 0 });
-  button(x + 16 + bw + 10, by, bw, 42, '닫기', '#5a6b82', 'help:close', handlers.onCloseModal);
-  button(x + 16 + (bw + 10) * 2, by, bw, 42, '다음', '#2f7fd0', 'help:next', () => handlers.onHelpPage(1), { enabled: page < pages.length - 1 });
+  const headH = 50, footH = 68, padX = 14;
+  txt(pages[page].title, x + padX + 2, y + headH / 2 + 3, font(21), '#ffe9a8', 'left', 'middle', w - padX * 2 - 64);
+  txt(`${page + 1} / ${pages.length}`, x + w - padX - 2, y + headH / 2 + 4, font(15), 'rgba(255,255,255,0.85)', 'right');
+  ctx.fillStyle = 'rgba(255,220,150,0.35)';
+  ctx.fillRect(x + padX, y + headH, w - padX * 2, 1.5);
+
+  const bodyW = w - padX * 2, bodyH = h - headH - footH - 14;
+  const l = fitHelpPage(pages[page], page, bodyW, bodyH, bankrupt);
+  // Short pages sit a little below the heading rather than glued to it or floating mid-panel.
+  const oy = y + headH + 10 + Math.min(18, Math.max(0, (bodyH - l.height) / 2));
+  for (const op of l.ops) op(x + padX, oy);
+
+  const bw = (w - 28 - 20) / 3, bh = 50, by = y + h - footH + 6;
+  button(x + 14, by, bw, bh, '◀ 이전', '#2f7fd0', 'help:prev', () => handlers.onHelpPage(-1), { enabled: page > 0, fontPx: 18 });
+  button(x + 14 + bw + 10, by, bw, bh, '닫기', '#5a6b82', 'help:close', handlers.onCloseModal, { fontPx: 18 });
+  button(x + 14 + (bw + 10) * 2, by, bw, bh, '다음 ▶', '#2fa45a', 'help:next', () => handlers.onHelpPage(1),
+         { enabled: page < pages.length - 1, fontPx: 18, pulse: page === 0 ? 0.6 : undefined });
 }
 
 // ── Setup screen ──────────────────────────────────────────────────────────────
@@ -931,7 +1013,7 @@ function drawSetup(now: number): void {
   const w = Math.min(W - 20, 420);
   const x = (W - w) / 2;
   const k = clamp(H / 640, 0.78, 1.25);
-  const contentH = (78 + 150 + 44 * 3 + 76) * k + 20;
+  const contentH = (78 + 150 + 44 * 3 + 76 + 56) * k + 20;
   let y = Math.max(6, (H - contentH) / 2);
 
   // Title
@@ -974,6 +1056,9 @@ function drawSetup(now: number): void {
   const n = ids.filter(id => settings.ais[id]).length;
   button(x + w * 0.14, y, w * 0.72, 52 * k, `게임 시작 (${n + 1}명)`, '#2fa45a', 'setup:start', handlers.onSetupStart,
          { fontPx: 20 * k, pulse: 0.5 + 0.5 * Math.sin(now / 320) });
+  y += 52 * k + 12 * k;
+  // The picture help is one press away for a first-time player (it is also in the settings).
+  button(x + w * 0.14, y, w * 0.72, 44 * k, '게임 방법 보기 (그림 설명)', '#2f7fd0', 'setup:help', handlers.onOpenHelp, { fontPx: 16 * k });
 
   // Corner buttons: help and sound settings
   const gs = 36;
