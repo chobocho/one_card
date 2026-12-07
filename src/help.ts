@@ -38,7 +38,7 @@ export function helpPages(bankrupt: number): HelpPage[] {
       { k: 'p', text: '손에 든 카드를 가장 먼저 다 내는 사람이 이깁니다.' },
       { k: 'row', figs: [card('h5'), card('s9'), card('d12'), ARROW, sign('crown', '다 내면 승리!', 0.9)] },
       { k: 'p', text: '차례가 오면 카드를 한 장 냅니다. 한 사람씩 돌아가며 합니다.' },
-      { k: 'p', text: '내 차례에 노란 테두리가 깜빡이는 카드가 낼 수 있는 카드입니다. 그 카드를 누르면 나갑니다.' },
+      { k: 'p', text: '내 차례가 되면 낼 수 있는 카드가 위로 올라오고 노란 테두리가 깜빡입니다. 그 카드를 누르면 나갑니다.' },
     ] },
 
     { title: '카드 읽는 법', blocks: [
