@@ -516,63 +516,38 @@ function suitBadge(s: GameState, x: number, y: number, r: number, now: number): 
   txtOut(s.suit ? '무늬' : '아무거나', x, y - rr - 9, font(11), changed ? '#ffd84a' : 'rgba(255,255,255,0.9)', 'center', 3);
 }
 
-// Direction of play, drawn on the felt behind everything else on the table: three
-// translucent arrows running round an ellipse that fills the table area, flowing
-// slowly the way the turn passes. Seats are laid out me (bottom) → left → … → right
-// along the top, so dir = 1 is clockwise on screen. The two directions also differ
-// in colour (gold clockwise, pale blue anticlockwise) so a glance is enough, and a
-// small label names the direction for players who do not read the arrowheads.
-// Drawn with paths rather than the sheet's arrow cell: at this size (hundreds of
-// pixels) a 128px cell would be a blur. Cost per frame: three arcs and three triangles.
-const DIR_COLOR: Record<string, string> = { '1': '255,216,74', '-1': '178,236,255' };
+// Direction of play: one translucent arrow on the left edge of the table, behind
+// everything else. Seats are laid out me (bottom) → left → … → right along the top,
+// so when play runs clockwise (dir = 1) the turn climbs the left side: the arrow
+// points up and is green. Anticlockwise it points down and is bright red. A small
+// label at the top names the direction in words for players who do not read arrows.
+// The arrow is a picture from the sheet (gamemaker's onecard pack) whose shaft and
+// head are one shape, so drawing it translucent leaves no darker patch where the
+// two meet — the fault of the stroked ring this replaces. Cost per frame: one drawImage.
+const DIR_RGB: Record<string, string> = { '1': '140,240,150', '-1': '255,150,140' };
 
 function drawDirection(l: Layout, s: GameState, now: number): void {
   const dir = s.dir;
   const tableH = l.tableBottom - l.tableTop;
-  // Leave room at the sides for the arrowheads, which reach about two line widths past the ellipse.
-  const rx = Math.min(W * 0.5 - 30, 330), ry = Math.max(30, tableH * 0.46);
-  const cx = l.cx, cy = l.tableTop + tableH / 2;
-  // After a Q the ring whips round in the new direction and flashes brighter for a moment.
+  // The arrow's body is half as wide as its cell, so a cell of this size takes a strip about size/2 wide.
+  const size = clamp(tableH * 0.42, 56, 120);
+  // After a Q the arrow flashes brighter and jumps the new way for a moment.
   const spinT = (now - view.spinStart) / 700;
   const flip = spinT >= 0 && spinT < 1 ? 1 - easeOut(spinT) : 0;
-  const phase = (now / 5200 + flip * 2.2) * dir;                 // radians along the ellipse
-  const rgb = DIR_COLOR[String(dir)];
-  const alpha = 0.3 + 0.35 * flip;
-  const lw = clamp(Math.min(rx, ry) * 0.11, 7, 13);
-  const N = 3, span = (Math.PI * 2 / N) * 0.74;                  // three arrows with gaps between them
-  // A point on the ellipse; angles grow clockwise on screen because y grows downwards.
-  const pt = (t: number): [number, number] => [cx + rx * Math.cos(t), cy + ry * Math.sin(t)];
-  ctx.save();
-  ctx.strokeStyle = `rgba(${rgb},${alpha})`;
-  ctx.fillStyle = `rgba(${rgb},${alpha})`;
-  ctx.lineWidth = lw;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < N; i++) {
-    const t0 = phase + (Math.PI * 2 / N) * i, t1 = t0 + span * dir;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, t0, t1, dir < 0);
-    ctx.stroke();
-    // Arrowhead at the leading end, pointing along the tangent (derivative of the ellipse, times dir).
-    const [hx, hy] = pt(t1);
-    let tx = -rx * Math.sin(t1) * dir, ty = ry * Math.cos(t1) * dir;
-    const tl = Math.hypot(tx, ty) || 1;
-    tx /= tl; ty /= tl;
-    const hl = lw * 2.6, hw = lw * 1.9;                          // head length and half-width
-    ctx.beginPath();
-    ctx.moveTo(hx + tx * hl, hy + ty * hl);
-    ctx.lineTo(hx - ty * hw, hy + tx * hw);
-    ctx.lineTo(hx + ty * hw, hy - tx * hw);
-    ctx.closePath();
-    ctx.fill();
+  // A slow drift along its own direction (up is -y), so it reads as movement, not as a fixed sign.
+  const drift = (Math.sin(now / 520) * 0.05 + flip * 0.18) * size * -dir;
+  const x = Math.max(size * 0.30, l.cx - 330), y = l.tableTop + tableH / 2 + drift;
+  const alpha = 0.62 + 0.35 * flip;
+  if (!drawCell(ctx, dir === 1 ? 'dir_up' : 'dir_down', x, y, size, { alpha })) {
+    txt(dir === 1 ? '↑' : '↓', x, y, font(size * 0.6), `rgba(${DIR_RGB[String(dir)]},${alpha})`, 'center');
   }
-  ctx.restore();
   // The label sits at the top of the table area, clear of the piles in the middle.
   const label = dir === 1 ? '↻ 시계 방향' : '↺ 반시계 방향';
   const f = font(13);
   ctx.font = f;
   const tw = ctx.measureText(label).width + 18, th = 22, ly = l.tableTop + 4;
-  fillRR(cx - tw / 2, ly, tw, th, th / 2, `rgba(6,20,44,${0.5 + 0.3 * flip})`);
-  txt(label, cx, ly + th / 2 + 1, f, `rgba(${rgb},${0.95})`, 'center');
+  fillRR(l.cx - tw / 2, ly, tw, th, th / 2, `rgba(6,20,44,${0.5 + 0.3 * flip})`);
+  txt(label, l.cx, ly + th / 2 + 1, f, `rgba(${DIR_RGB[String(dir)]},0.95)`, 'center');
 }
 
 function drawCentre(l: Layout, s: GameState, now: number, hidden: Set<string>): void {

@@ -22,6 +22,8 @@ const CELL_KEYS = [
   'crown', 'skull', 'btn_gear', 'p_spark',
   // Guide signs for the picture help (placed between cards to show a rule)
   'guide_arrow', 'guide_plus', 'guide_ok', 'guide_no', 'guide_tap', 'guide_star', 'guide_skip', 'guide_again',
+  // Direction of play, laid translucent on the table: up (green) = clockwise, down (red) = anticlockwise
+  'dir_up', 'dir_down',
 ] as const;
 export type CellKey = typeof CELL_KEYS[number];
 export type Mood = 'normal' | 'happy' | 'sad';
