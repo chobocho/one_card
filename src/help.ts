@@ -110,7 +110,7 @@ export function helpPages(bankrupt: number): HelpPage[] {
       { k: 'side', figs: [card('s11'), sign('guide_skip', undefined, 0.8)],
         title: 'J : 건너뛰기', text: '다음 사람은 쉬고, 그 다음 사람 차례가 됩니다. 둘이서 할 때는 내가 한 번 더 냅니다.' },
       { k: 'side', figs: [card('h12'), sign('arrow', undefined, 0.8, '#ffd84a')],
-        title: 'Q : 방향 바꾸기', text: '도는 방향이 반대로 바뀝니다. 판 바탕의 큰 화살표가 지금 도는 방향입니다. 둘이서 할 때는 내가 한 번 더 냅니다.' },
+        title: 'Q : 방향 바꾸기', text: '도는 방향이 반대로 바뀝니다. 판 왼쪽의 화살표가 지금 도는 방향입니다(초록 ↑ 시계, 빨강 ↓ 반시계). 둘이서 할 때는 내가 한 번 더 냅니다.' },
       { k: 'side', figs: [card('d13'), sign('guide_again', undefined, 0.8)],
         title: 'K : 한 번 더', text: '내가 카드를 한 장 더 냅니다.' },
       { k: 'side', figs: [card('c7'), sign('suit_heart', undefined, 0.8)],
